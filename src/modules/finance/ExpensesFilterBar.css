@@ -1,0 +1,51 @@
+/* guesthouse-erp/src/modules/finance/ExpensesFilterBar.css */
+.res-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  background: #161616;
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+}
+.res-filter-search,
+.res-filter-select,
+.res-filter-date {
+  background: #0f0f0f;
+  color: #f0f0f0;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+.res-filter-search { flex: 1 1 220px; min-width: 180px; }
+.res-filter-select { min-width: 150px; }
+.res-filter-search:focus,
+.res-filter-select:focus,
+.res-filter-date:focus { outline: none; border-color: #d4af37; }
+.res-filter-date-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #aaa;
+}
+.res-filter-date { color-scheme: dark; }
+.res-filter-clear {
+  background: transparent;
+  color: #d4af37;
+  border: 1px solid #d4af37;
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.res-filter-clear:hover { background: rgba(212, 175, 55, 0.12); }
+.res-filter-count {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: #aaa;
+}

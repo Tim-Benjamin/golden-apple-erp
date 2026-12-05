@@ -1,0 +1,27 @@
+.payments-method-summary {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.payments-method-chip {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 130px;
+}
+
+.payments-method-chip span {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+}
+
+.payments-method-chip strong {
+  font-size: 0.95rem;
+  color: var(--color-gold);
+}
