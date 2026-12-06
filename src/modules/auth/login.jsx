@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import './Login.css';
+import './login.css';
 
 export default function Login() {
-  const { signIn } = useAuth();
+  const { signIn, accountDisabled } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -54,6 +54,11 @@ export default function Login() {
           </label>
 
           {error && <p className="login-error">{error}</p>}
+          {!error && accountDisabled && (
+            <p className="login-error">
+              This account has been deactivated. Please contact your administrator.
+            </p>
+          )}
 
           <button type="submit" disabled={loading}>
             {loading ? 'Signing in...' : 'Sign In'}
