@@ -158,7 +158,8 @@ function OverviewTab({ refreshKey }) {
 }
 
 function EmployeesTab({ refreshKey, onRefresh }) {
-  const { staffProfile } = useAuth();
+  const { staffProfile, role } = useAuth();
+  const isSuperAdmin = role === 'super_admin';
   const { data: staff, loading } = useAsyncData(fetchStaff, [refreshKey]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedStaffId, setSelectedStaffId] = useState(null);
@@ -167,7 +168,13 @@ function EmployeesTab({ refreshKey, onRefresh }) {
   const [statusFilter, setStatusFilter] = useState('all');
 
   async function handleRoleChange(staffId, newRole) {
-    await updateStaffRole(staffId, newRole);
+    try {
+      await updateStaffRole(staffId, newRole);
+    } catch (err) {
+      alert(`Role not changed: ${err.message}`);
+      onRefresh();
+      return;
+    }
     logActivity({
       actorId: staffProfile.id,
       action: 'staff_role_changed',
@@ -179,7 +186,13 @@ function EmployeesTab({ refreshKey, onRefresh }) {
   }
 
   async function handleToggleActive(staffId, currentlyActive) {
-    await toggleStaffActive(staffId, !currentlyActive);
+    try {
+      await toggleStaffActive(staffId, !currentlyActive);
+    } catch (err) {
+      alert(`Status not changed: ${err.message}`);
+      onRefresh();
+      return;
+    }
     logActivity({
       actorId: staffProfile.id,
       action: 'staff_status_changed',
@@ -262,7 +275,13 @@ function EmployeesTab({ refreshKey, onRefresh }) {
                   <td>{s.full_name}</td>
                   <td>{s.email}</td>
                   <td>
-                    <select className="staff-role-select" value={s.role} onChange={(e) => handleRoleChange(s.id, e.target.value)}>
+                    <select
+                      className="staff-role-select"
+                      value={s.role}
+                      disabled={!isSuperAdmin}
+                      title={isSuperAdmin ? undefined : 'Only a Super Admin can change roles'}
+                      onChange={(e) => handleRoleChange(s.id, e.target.value)}
+                    >
                       {ALL_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                     </select>
                   </td>
@@ -273,7 +292,11 @@ function EmployeesTab({ refreshKey, onRefresh }) {
                   </td>
                   <td style={{ display: 'flex', gap: '0.4rem' }}>
                     <button className="table-action-btn" onClick={() => setSelectedStaffId(s.id)}>Profile</button>
-                    <button className="table-action-btn" onClick={() => handleToggleActive(s.id, s.is_active)}>
+                    <button
+                      className="table-action-btn"
+                      disabled={!isSuperAdmin && s.role === 'super_admin'}
+                      onClick={() => handleToggleActive(s.id, s.is_active)}
+                    >
                       {s.is_active ? 'Deactivate' : 'Activate'}
                     </button>
                   </td>
