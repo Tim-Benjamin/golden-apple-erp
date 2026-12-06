@@ -7,6 +7,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [staffProfile, setStaffProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [accountDisabled, setAccountDisabled] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -37,6 +38,12 @@ export function AuthProvider({ children }) {
 
     if (error) {
       console.error('Error fetching staff profile:', error);
+    } else if (data && data.is_active === false) {
+      // Deactivated accounts have no database access; sign them out cleanly
+      // with an explanation instead of showing an empty, broken dashboard.
+      setStaffProfile(null);
+      setAccountDisabled(true);
+      await supabase.auth.signOut();
     } else {
       setStaffProfile(data);
     }
@@ -44,6 +51,7 @@ export function AuthProvider({ children }) {
   }
 
   async function signIn(email, password) {
+    setAccountDisabled(false);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error };
   }
@@ -57,6 +65,7 @@ export function AuthProvider({ children }) {
     staffProfile,
     role: staffProfile?.role ?? null,
     loading,
+    accountDisabled,
     signIn,
     signOut,
   };

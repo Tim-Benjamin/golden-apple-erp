@@ -1,7 +1,7 @@
 import InstallAppPrompt from './components/shared/InstallAppPrompt';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import Login from './modules/auth/Login';
+import Login from './modules/auth/login';
 import DashboardLayout from './components/shared/DashboardLayout';
 import DashboardHome from './modules/dashboard/DashboardHome';
 import RoomsPage from './modules/rooms/RoomsPage';
