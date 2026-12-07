@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 
 const PAYMENT_METHODS = ['cash', 'momo', 'pos', 'bank_transfer', 'stripe'];
-const REFUND_ROLES = ['super_admin', 'general_manager'];
+// Must match the database: refunds are Super Admin only (migration 00025).
+const REFUND_ROLES = ['super_admin'];
 
 export default function RefundModal({ reservation, totalPaid, onClose, onConfirm }) {
   const { role } = useAuth();
@@ -32,10 +33,10 @@ export default function RefundModal({ reservation, totalPaid, onClose, onConfirm
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', marginBottom: '0.5rem' }}>
             This reservation has a payment of GH₵{totalPaid.toFixed(2)} recorded. Cancelling it and issuing
-            a refund requires Super Admin or General Manager approval.
+            a refund requires Super Admin approval.
           </p>
           <p style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-            Please ask a manager to process this cancellation, or leave the reservation as-is.
+            Please ask the Super Admin to process this cancellation, or leave the reservation as-is.
           </p>
           <div className="modal-actions">
             <button className="modal-btn-primary" onClick={onClose}>Understood</button>
