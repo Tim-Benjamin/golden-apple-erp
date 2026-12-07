@@ -1,6 +1,13 @@
 // Each item: label, path, icon (emoji placeholder for now — swap for real icons later)
 // roles: which user_role values can see this item. 'all' = every authenticated role.
 
+// Shared with the route guards in App.jsx so the menu and the pages always agree.
+// Super Admin is the only role with the full financial picture (reports, expenses,
+// refunds, dashboard money figures). These match the database rules.
+export const SUPER_ADMIN_ONLY = ['super_admin'];
+// Payments list: same roles that had the Payments menu item before.
+export const PAYMENTS_ROLES = ['super_admin', 'general_manager', 'accountant', 'auditor', 'front_desk'];
+
 export const navigationConfig = [
   {
     section: 'Overview',
@@ -15,7 +22,6 @@ export const navigationConfig = [
       { label: 'Check In / Check Out', path: '/front-desk', icon: '🔑', roles: ['super_admin', 'general_manager', 'assistant_manager', 'front_desk'] },
       { label: 'Rooms', path: '/rooms', icon: '🛏️', roles: ['super_admin', 'general_manager', 'assistant_manager', 'front_desk', 'housekeeper', 'maintenance_officer'] },
       { label: 'Staff Management', path: '/staff', icon: '👥', roles: 'all' },
-      { label: 'Payments', path: '/payments', icon: '💳', roles: ['super_admin', 'general_manager', 'accountant', 'auditor', 'front_desk'] },
     ],
   },
   {
@@ -29,9 +35,9 @@ export const navigationConfig = [
   {
     section: 'Finance',
     items: [
-      { label: 'Payments', path: '/payments', icon: '💳', roles: ['super_admin', 'general_manager', 'accountant'] },
-      { label: 'Reports', path: '/reports', icon: '📊', roles: ['super_admin'] },
-      { label: 'Expenses', path: '/expenses', icon: '💸', roles: ['super_admin', 'general_manager', 'accountant'] },
+      { label: 'Payments', path: '/payments', icon: '💳', roles: PAYMENTS_ROLES },
+      { label: 'Reports', path: '/reports', icon: '📊', roles: SUPER_ADMIN_ONLY },
+      { label: 'Expenses', path: '/expenses', icon: '💸', roles: SUPER_ADMIN_ONLY },
     ],
   },
   {
