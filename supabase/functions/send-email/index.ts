@@ -1,23 +1,22 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  adminClient,
+  corsHeaders,
+  errorResponse,
+  HttpError,
+  json,
+  requireActiveStaff,
+} from "../_shared/auth.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
 const FROM_EMAIL = "Golden Apple Guest House <onboarding@resend.dev>"; // update once domain verified
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
 // NOTE: This function is responsible ONLY for sending email. Activity logging to
-// audit_log now happens exclusively on the client via lib/activityLog.js, so every
-// action gets logged consistently whether or not the guest has an email on file.
-// (Previously this function also wrote to audit_log, which caused actions with no
-// guest email to go completely unlogged, and actions with an email to sometimes log
-// twice.)
+// audit_log happens on the client via lib/activityLog.js.
+// Only signed-in, active staff may call it — the public anon key alone is refused,
+// so outsiders can't use it to send mail in the guest house's name.
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -25,9 +24,20 @@ serve(async (req) => {
   }
 
   try {
+    const supabase = adminClient();
+    await requireActiveStaff(req, supabase);
+
     const { to, subject, html } = await req.json();
 
-    const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!);
+    if (typeof to !== "string" || !EMAIL_RE.test(to)) {
+      throw new HttpError(400, "A single valid recipient address is required.");
+    }
+    if (typeof subject !== "string" || !subject.trim() || subject.length > 200) {
+      throw new HttpError(400, "Invalid subject.");
+    }
+    if (typeof html !== "string" || !html.trim() || html.length > 50_000) {
+      throw new HttpError(400, "Invalid message body.");
+    }
 
     const { data: superAdmins } = await supabase
       .from("staff")
@@ -37,7 +47,7 @@ serve(async (req) => {
 
     const superAdminEmails = (superAdmins ?? [])
       .map((s) => s.email)
-      .filter((email) => email !== to);
+      .filter((email) => email && email !== to);
 
     const sendResult = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -57,20 +67,11 @@ serve(async (req) => {
     const sendData = await sendResult.json();
 
     if (!sendResult.ok) {
-      return new Response(JSON.stringify({ error: sendData }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return json({ error: sendData }, 500);
     }
 
-    return new Response(JSON.stringify({ success: true, data: sendData }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ success: true, data: sendData });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return errorResponse(err);
   }
 });

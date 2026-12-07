@@ -1,15 +1,27 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  adminClient,
+  corsHeaders,
+  errorResponse,
+  HttpError,
+  json,
+  requireActiveStaff,
+} from "../_shared/auth.ts";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const FROM_EMAIL = "Golden Apple Guest House <onboarding@resend.dev>"; // update once domain verified
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const VALID_ROLES = [
+  "super_admin", "general_manager", "assistant_manager", "front_desk", "accountant",
+  "housekeeper", "maintenance_officer", "kitchen_staff", "store_manager", "security",
+  "hr", "auditor",
+];
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)
+  );
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -17,51 +29,46 @@ serve(async (req) => {
   }
 
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("Missing authorization header");
-
-    const supabaseAdmin = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!);
-    const token = authHeader.replace("Bearer ", "");
-
-    const { data: { user: callerUser }, error: callerError } = await supabaseAdmin.auth.getUser(token);
-    if (callerError || !callerUser) throw new Error("Invalid session");
-
-    const { data: callerStaff } = await supabaseAdmin
-      .from("staff")
-      .select("role")
-      .eq("id", callerUser.id)
-      .single();
-
-    if (callerStaff?.role !== "super_admin") {
-      return new Response(JSON.stringify({ error: "Only Super Admin can create staff accounts." }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const supabaseAdmin = adminClient();
+    const { userId: callerId } = await requireActiveStaff(req, supabaseAdmin, ["super_admin"]);
 
     const { email, full_name, role, password } = await req.json();
 
     if (!email || !full_name || !role || !password) {
-      throw new Error("Missing required fields: email, full_name, role, password");
+      throw new HttpError(400, "Missing required fields: email, full_name, role, password");
+    }
+    if (!VALID_ROLES.includes(role)) {
+      throw new HttpError(400, "Invalid role.");
     }
     if (password.length < 8) {
-      throw new Error("Password must be at least 8 characters.");
+      throw new HttpError(400, "Password must be at least 8 characters.");
     }
 
-    // Admin sets the password directly now (rather than a system-generated temp
-    // password that had to be emailed) — this removes the dependency on email
-    // delivery for staff to be able to log in at all.
+    // Role goes in app_metadata, which only the service role can set — the
+    // database trigger trusts app_metadata and ignores user-supplied metadata.
     const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
-      user_metadata: { full_name, role },
+      user_metadata: { full_name },
+      app_metadata: { role },
     });
 
     if (createError) throw createError;
 
-    // Best-effort welcome email — nice to have, but the account works regardless
-    // of whether this succeeds, since the admin already knows the password.
+    // Make the staff row authoritative regardless of which version of the
+    // database trigger is live (safe to deploy before or after the migration).
+    const { error: staffError } = await supabaseAdmin
+      .from("staff")
+      .update({ full_name, role, is_active: true })
+      .eq("id", newUser.user.id);
+
+    if (staffError) {
+      await supabaseAdmin.auth.admin.deleteUser(newUser.user.id);
+      throw new HttpError(500, `Account could not be set up: ${staffError.message}`);
+    }
+
+    // Best-effort welcome email — the account works regardless.
     let emailSent = false;
     try {
       const emailResult = await fetch("https://api.resend.com/emails", {
@@ -77,7 +84,7 @@ serve(async (req) => {
           html: `
             <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
               <h2 style="color: #a3872b;">Golden Apple Guest House</h2>
-              <p>Hi ${full_name},</p>
+              <p>Hi ${escapeHtml(String(full_name))},</p>
               <p>An account has been created for you on the Golden Apple ERP system. Please ask your administrator for your login password if it wasn't shared with you directly.</p>
               <p>You can change your password after logging in from your account settings.</p>
               <p style="color: #999; font-size: 12px;">Golden Apple Guest House</p>
@@ -91,21 +98,15 @@ serve(async (req) => {
     }
 
     await supabaseAdmin.from("audit_log").insert({
-      actor_id: callerUser.id,
+      actor_id: callerId,
       action: "staff_account_created",
       entity_table: "staff",
       entity_id: newUser.user.id,
       details: { email, role, email_sent: emailSent },
     });
 
-    return new Response(JSON.stringify({ success: true, user: newUser.user }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ success: true, user: newUser.user });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return errorResponse(err);
   }
 });
