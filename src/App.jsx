@@ -17,6 +17,7 @@ import AuditLogPage from './modules/admin/AuditLogPage';
 import MyAccountPage from './modules/account/MyAccountPage';
 import PaymentsPage from './modules/finance/PaymentsPage';
 import RequireRole from './components/shared/RequireRole';
+import { SUPER_ADMIN_ONLY, PAYMENTS_ROLES } from './config/navigation';
 
 export default function App() {
   const { session, loading } = useAuth();
@@ -51,11 +52,11 @@ export default function App() {
         <Route path="/staff" element={<StaffManagementPage />} />
         <Route path="/maintenance" element={<MaintenancePage />} />
         <Route path="/inventory" element={<InventoryPage />} />
-        <Route path="/reports" element={<RequireRole roles={['super_admin']}><ReportsPage /></RequireRole>} />
-        <Route path="/expenses" element={<ExpensesPage />} />
+        <Route path="/reports" element={<RequireRole roles={SUPER_ADMIN_ONLY}><ReportsPage /></RequireRole>} />
+        <Route path="/expenses" element={<RequireRole roles={SUPER_ADMIN_ONLY}><ExpensesPage /></RequireRole>} />
         <Route path="/audit-log" element={<AuditLogPage />} />
         <Route path="/my-account" element={<MyAccountPage />} />
-        <Route path="/payments" element={<PaymentsPage />} />
+        <Route path="/payments" element={<RequireRole roles={PAYMENTS_ROLES}><PaymentsPage /></RequireRole>} />
       </Route>
     </Routes>
     </>
