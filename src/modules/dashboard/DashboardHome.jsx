@@ -14,7 +14,9 @@ import {
 } from '../finance/financeService';
 import './DashboardHome.css';
 
-const FINANCE_ROLES = ['super_admin', 'general_manager', 'accountant', 'auditor'];
+// Revenue figures and finance charts are Super Admin only (matches the database:
+// expenses are Super Admin only, so these charts would error for anyone else).
+const FINANCE_ROLES = ['super_admin'];
 
 export default function DashboardHome() {
   const { staffProfile, role } = useAuth();
@@ -104,8 +106,7 @@ export default function DashboardHome() {
 
       {!canSeeFinance && (
         <p className="dashboard-note">
-          Financial reports and revenue figures are visible to Super Admin, General Manager, and
-          Accountant roles only.
+          Financial reports and revenue figures are visible to the Super Admin only.
         </p>
       )}
     </div>
